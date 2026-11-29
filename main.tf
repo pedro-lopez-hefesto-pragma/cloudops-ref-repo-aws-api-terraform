@@ -34,6 +34,16 @@ resource "aws_api_gateway_stage" "stage" {
   rest_api_id   = aws_api_gateway_rest_api.this.id
   stage_name    = var.stage_name
 
+  # OPCIONAL: logs de acceso del stage (IP, método, ruta, estado). Sin 'access_log' no se crea el bloque.
+  # El rol de CloudWatch a nivel de cuenta de API Gateway debe estar configurado en la cuenta y región.
+  dynamic "access_log_settings" {
+    for_each = var.access_log != null ? [var.access_log] : []
+    content {
+      destination_arn = access_log_settings.value.destination_arn
+      format          = access_log_settings.value.format
+    }
+  }
+
   tags = merge(
     var.common_tags,
     { Name = "${var.project}-${var.client}-${var.environment}-api-${var.application}-${var.functionality}" },

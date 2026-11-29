@@ -65,3 +65,21 @@ variable "certificate_arn" {
   type        = string
   default     = null
 }
+
+variable "access_log" {
+  description = <<EOF
+Logs de acceso del stage (opcional). Con null (por defecto) no se habilitan.
+- destination_arn: ARN del log group de CloudWatch Logs (sin el sufijo :*).
+- format: formato del log en JSON. Por defecto incluye método, IP de origen, ID de petición, hora, ruta, tamaño y estado.
+EOF
+  type = object({
+    destination_arn = string
+    format          = optional(string, "{\"httpMethod\":\"$context.httpMethod\",\"ip\":\"$context.identity.sourceIp\",\"requestId\":\"$context.requestId\",\"requestTime\":\"$context.requestTime\",\"resourcePath\":\"$context.resourcePath\",\"responseLength\":\"$context.responseLength\",\"status\":\"$context.status\"}")
+  })
+  default = null
+
+  validation {
+    condition     = var.access_log == null ? true : can(regex("^arn:aws[a-z-]*:logs:[a-z0-9-]+:[0-9]{12}:log-group:[^:*]+$", var.access_log.destination_arn))
+    error_message = "access_log.destination_arn debe ser el ARN de un log group de CloudWatch Logs, sin el sufijo ':*' (arn:aws:logs:<region>:<cuenta>:log-group:<nombre>)."
+  }
+}

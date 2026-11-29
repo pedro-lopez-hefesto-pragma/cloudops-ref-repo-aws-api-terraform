@@ -119,7 +119,24 @@ certificate_arn    = "arn:aws:acm:us-east-1:123456789012:certificate/abc-123"
 > Para endpoints EDGE, el certificado ACM debe estar en `us-east-1`. Para REGIONAL, debe estar en la misma región del API Gateway.
 
 
-### 5. Variables del template Swagger
+### 5. API con logs de acceso (opcional)
+
+```hcl
+module "api" {
+  # ...
+  access_log = {
+    destination_arn = module.cw_logs.log_group_arns["api-mimir"] # ARN del log group, sin ":*"
+    # format = "..."  # opcional; por defecto JSON con httpMethod, ip, requestId, requestTime, resourcePath, responseLength y status
+  }
+}
+```
+
+- Con `access_log = null` (por defecto) el stage queda como antes y no hay cambios en el plan.
+- El log group se crea fuera del módulo (por ejemplo con `cloudops-ref-repo-aws-cw-logs-terraform`), siguiendo PC-IAC-023.
+- API Gateway necesita un rol de CloudWatch configurado a nivel de cuenta y región (`aws_api_gateway_account`). Si no existe, la creación del stage falla con `CloudWatch Logs role ARN must be set in account settings`.
+- Activarlo actualiza el stage en sitio. No recrea la API ni el deployment.
+
+### 6. Variables del template Swagger
 
 El módulo inyecta automáticamente las siguientes variables al template Swagger a través de `locals.tf`:
 
@@ -151,6 +168,7 @@ Además, cualquier variable adicional pasada en `api_template_vars` se fusiona c
 | `private_api_vpce` | `string` | No* | — | ID del VPC Endpoint para APIs privadas. *Requerido si `endpoint_type = "PRIVATE"` |
 | `custom_domain_name` | `string` | No | `null` | Nombre de dominio personalizado |
 | `certificate_arn` | `string` | No | `null` | ARN del certificado ACM para el dominio personalizado |
+| `access_log` | `object({ destination_arn, format })` | No | `null` | Logs de acceso del stage. `destination_arn` es el ARN del log group (sin `:*`). `format` es opcional: por defecto JSON con método, IP, ID de petición, hora, ruta, tamaño y estado |
 
 ## Outputs
 
@@ -220,6 +238,8 @@ El nombre de la función Lambda referenciada se construye en `locals.tf`:
 - **Sin creación de certificados ACM ni registros DNS:** Siguiendo PC-IAC-023, el módulo no crea recursos de seguridad ni DNS. Los ARNs de certificados se reciben como variables de entrada y la configuración DNS es responsabilidad del consumidor.
 
 - **Soporte multi-endpoint:** El módulo soporta los tres tipos de endpoint de API Gateway (REGIONAL, EDGE, PRIVATE) mediante una sola variable, adaptando automáticamente la configuración de VPC Endpoints y certificados.
+
+- **Logs de acceso opcionales:** La variable `access_log` (por defecto `null`) agrega el bloque `access_log_settings` al stage. El log group no lo crea el módulo (responsabilidad única, PC-IAC-023): se recibe su ARN. Con `null` el comportamiento es idéntico a v1.0.1.
 
 ---
 
