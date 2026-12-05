@@ -1,0 +1,58 @@
+# Funcionalidad nueva: disable_execute_api_endpoint.
+# Sin credenciales ni acceso a AWS: terraform init -backend=false && terraform test
+
+mock_provider "aws" {
+  alias = "project"
+
+  mock_data "aws_caller_identity" {
+    defaults = {
+      account_id = "123456789012"
+    }
+  }
+}
+
+variables {
+  common_tags       = { Environment = "dev" }
+  aws_region        = "us-east-1"
+  environment       = "dev"
+  client            = "acme"
+  project           = "demo"
+  application       = "orders"
+  functionality     = "v1"
+  lambda_name       = "lambda-orders"
+  stage_name        = "dev"
+  api_template      = "data:application/json;base64,${base64encode(file("./tests/fixtures/api_template.json"))}"
+  api_template_vars = {}
+  private_api_vpce  = null
+}
+
+run "a_cerrar_endpoint_execute_api" {
+  providers = { aws.project = aws.project }
+
+  variables {
+    disable_execute_api_endpoint = true
+  }
+
+  assert {
+    condition     = aws_api_gateway_rest_api.this.disable_execute_api_endpoint == true
+    error_message = "Con true el API debe crearse con el endpoint execute-api deshabilitado"
+  }
+  assert {
+    condition     = aws_api_gateway_rest_api.this.name == "demo-acme-dev-api-orders-v1"
+    error_message = "El nombre fisico no debe cambiar al usar la opcion nueva"
+  }
+}
+
+# Se ejecuta sobre el estado de la corrida anterior: false se envia tal cual (true -> false)
+run "b_mantener_endpoint_habilitado" {
+  providers = { aws.project = aws.project }
+
+  variables {
+    disable_execute_api_endpoint = false
+  }
+
+  assert {
+    condition     = aws_api_gateway_rest_api.this.disable_execute_api_endpoint == false
+    error_message = "Con false el endpoint execute-api debe quedar habilitado"
+  }
+}

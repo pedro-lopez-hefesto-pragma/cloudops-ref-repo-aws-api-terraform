@@ -11,6 +11,7 @@ Este módulo crea un API Gateway REST con las siguientes capacidades:
 - Deployment automático con stage configurable
 - Custom Domain Name con certificado ACM (opcional)
 - Base Path Mapping al stage (opcional)
+- Cierre opcional del endpoint por defecto `execute-api` cuando el API se publica solo por dominio propio
 - Nomenclatura construida internamente: `{project}-{client}-{environment}-api-{application}-{functionality}`
 
 ## Uso Básico
@@ -149,6 +150,24 @@ El módulo inyecta automáticamente las siguientes variables al template Swagger
 
 Además, cualquier variable adicional pasada en `api_template_vars` se fusiona con las anteriores mediante `merge()`.
 
+### 7. API publicada solo por dominio propio (cerrar `execute-api`)
+
+```hcl
+module "api" {
+  # ...
+  endpoint_type                = "REGIONAL"
+  custom_domain_name           = "api.example.com"
+  certificate_arn              = "arn:aws:acm:us-east-1:123456789012:certificate/abc-123"
+  disable_execute_api_endpoint = true
+}
+```
+
+- Con `disable_execute_api_endpoint = null` (por defecto) el módulo no envía el atributo y el plan no cambia respecto a versiones anteriores.
+- Con `true` el API deja de responder en `https://{id}.execute-api.{region}.amazonaws.com`; solo se invoca por el dominio propio. Si ningún dominio propio está mapeado al stage (con este módulo o fuera de él), el API queda inaccesible.
+- Con `false` el endpoint por defecto queda habilitado.
+- El cambio se aplica en sitio sobre `aws_api_gateway_rest_api`; no recrea el API (en el provider el atributo es `Optional` + `Computed` y se actualiza con un parche, no es `ForceNew`; verificado leyendo el código del provider, no contra AWS).
+- Si el template Swagger/OpenAPI declara `x-amazon-apigateway-endpoint-configuration` con `disableExecuteApiEndpoint`, la importación del cuerpo reescribe ese valor. Tras importar, el provider solo reaplica el valor de Terraform cuando es `true`; `false` no revierte un `true` que venga del cuerpo. Mantené ambos coherentes (o declarálo solo con la variable).
+
 ## Inputs
 
 | Nombre | Tipo | Requerido | Default | Descripción |
@@ -169,6 +188,7 @@ Además, cualquier variable adicional pasada en `api_template_vars` se fusiona c
 | `custom_domain_name` | `string` | No | `null` | Nombre de dominio personalizado |
 | `certificate_arn` | `string` | No | `null` | ARN del certificado ACM para el dominio personalizado |
 | `access_log` | `object({ destination_arn, format })` | No | `null` | Logs de acceso del stage. `destination_arn` es el ARN del log group (sin `:*`). `format` es opcional: por defecto JSON con método, IP, ID de petición, hora, ruta, tamaño y estado |
+| `disable_execute_api_endpoint` | `bool` | No | `null` | Cierra (`true`) o mantiene (`false`) el endpoint por defecto `execute-api`. Con `null` no se envía el atributo y no hay cambios en el plan |
 
 ## Outputs
 
