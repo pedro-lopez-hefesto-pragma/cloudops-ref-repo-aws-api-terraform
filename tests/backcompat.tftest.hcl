@@ -74,4 +74,10 @@ run "a_api_regional_sin_campos_nuevos" {
     condition     = aws_api_gateway_rest_api.this.disable_execute_api_endpoint == true
     error_message = "El modulo no debe definir disable_execute_api_endpoint cuando la variable es null"
   }
+
+  # El disparador del deployment es el de v1.1.0: solo el hash del body (sin clave nueva).
+  assert {
+    condition     = keys(aws_api_gateway_deployment.this.triggers) == ["redeployment"]
+    error_message = "Sin disable_execute_api_endpoint, triggers debe tener solo la clave redeployment"
+  }
 }

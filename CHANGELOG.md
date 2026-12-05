@@ -16,6 +16,8 @@ Versión propuesta: 1.2.0 (minor, funcionalidad nueva opcional).
   y funcionalidad nueva).
 
 ### Compatibilidad
+- Activar o cambiar la variable (o volver a `null`) genera un nuevo deployment, porque AWS solo aplica el cambio tras
+  redesplegar; con `null` la clave no se agrega a `triggers` y no hay redeploy.
 - Retrocompatible: sin la variable nueva el módulo genera los mismos recursos,
   nombres físicos, claves y atributos que `v1.1.0`. No cambian `required_version`
   ni las versiones mínimas de los providers.

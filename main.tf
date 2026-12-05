@@ -21,10 +21,15 @@ resource "aws_api_gateway_deployment" "this" {
   provider    = aws.project
   rest_api_id = aws_api_gateway_rest_api.this.id
   
-  triggers = {
-    # Solo redespliega cuando cambia la definición del API
-    redeployment = sha1(jsonencode(aws_api_gateway_rest_api.this.body))
-  }
+  triggers = merge(
+    {
+      # Solo redespliega cuando cambia la definición del API
+      redeployment = sha1(jsonencode(aws_api_gateway_rest_api.this.body))
+    },
+    # OPCIONAL: cerrar o abrir execute-api solo se aplica en AWS tras redesplegar. Con null no se agrega
+    # la clave (el plan no cambia). No usar el atributo del REST API: es Computed y redesplegaría a todos.
+    { for k, v in { disable_execute_api_endpoint = var.disable_execute_api_endpoint } : k => tostring(v) if v != null },
+  )
 
   lifecycle {
     create_before_destroy = true

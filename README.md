@@ -165,8 +165,8 @@ module "api" {
 - Con `disable_execute_api_endpoint = null` (por defecto) el módulo no envía el atributo y el plan no cambia respecto a versiones anteriores.
 - Con `true` el API deja de responder en `https://{id}.execute-api.{region}.amazonaws.com`; solo se invoca por el dominio propio. Si ningún dominio propio está mapeado al stage (con este módulo o fuera de él), el API queda inaccesible.
 - Con `false` el endpoint por defecto queda habilitado.
-- El cambio se aplica en sitio sobre `aws_api_gateway_rest_api`; no recrea el API (en el provider el atributo es `Optional` + `Computed` y se actualiza con un parche, no es `ForceNew`; verificado leyendo el código del provider, no contra AWS).
-- Si el template Swagger/OpenAPI declara `x-amazon-apigateway-endpoint-configuration` con `disableExecuteApiEndpoint`, la importación del cuerpo reescribe ese valor. Tras importar, el provider solo reaplica el valor de Terraform cuando es `true`; `false` no revierte un `true` que venga del cuerpo. Mantené ambos coherentes (o declarálo solo con la variable).
+- El cambio se aplica en sitio sobre `aws_api_gateway_rest_api` (en el provider el atributo es `Optional` + `Computed` y se actualiza con un parche, no es `ForceNew`; verificado leyendo el código del provider, no contra AWS). Según la documentación de AWS, el cambio solo surte efecto tras redesplegar, por eso el módulo agrega la variable al disparador (`triggers`) del deployment cuando no es `null`: activarla, cambiarla o volver a `null` genera un nuevo deployment (redeploy del stage) una vez. Con `null` el disparador no cambia.
+- Si el template declara `disableExecuteApiEndpoint` en `x-amazon-apigateway-endpoint-configuration`, cada importación del body impone ese valor; el provider solo lo vuelve a pisar en el mismo apply cuando la variable es `true`. Con `false` en la variable y `true` en el body, el plan siguiente vuelve a mostrar el cambio (oscila en cada cambio de body). Declaralo en un solo lugar.
 
 ## Inputs
 
