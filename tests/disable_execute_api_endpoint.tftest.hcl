@@ -30,7 +30,7 @@ run "a_base_sin_la_opcion" {
   providers = { aws.project = aws.project }
 
   assert {
-    condition     = keys(aws_api_gateway_deployment.this.triggers) == ["redeployment"]
+    condition     = toset(keys(aws_api_gateway_deployment.this.triggers)) == toset(["redeployment"])
     error_message = "Con null no debe agregarse ninguna clave a triggers"
   }
 }

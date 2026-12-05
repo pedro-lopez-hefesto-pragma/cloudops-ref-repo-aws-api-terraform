@@ -77,7 +77,7 @@ run "a_api_regional_sin_campos_nuevos" {
 
   # El disparador del deployment es el de v1.1.0: solo el hash del body (sin clave nueva).
   assert {
-    condition     = keys(aws_api_gateway_deployment.this.triggers) == ["redeployment"]
+    condition     = toset(keys(aws_api_gateway_deployment.this.triggers)) == toset(["redeployment"])
     error_message = "Sin disable_execute_api_endpoint, triggers debe tener solo la clave redeployment"
   }
 }
