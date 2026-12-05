@@ -81,3 +81,9 @@ variable "disable_execute_api_endpoint" {
   type        = bool
   default     = null
 }
+
+variable "method_settings" {
+  description = "Ajustes de métodos del stage (logging, métricas, throttling). {} = sin recursos"
+  type        = any
+  default     = {}
+}

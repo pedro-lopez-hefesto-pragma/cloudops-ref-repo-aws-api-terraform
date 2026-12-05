@@ -12,6 +12,7 @@ Este módulo crea un API Gateway REST con las siguientes capacidades:
 - Custom Domain Name con certificado ACM (opcional)
 - Base Path Mapping al stage (opcional)
 - Cierre opcional del endpoint por defecto `execute-api` cuando el API se publica solo por dominio propio
+- Ajustes de métodos del stage (logs de ejecución, métricas, throttling) con `aws_api_gateway_method_settings` (opcional)
 - Nomenclatura construida internamente: `{project}-{client}-{environment}-api-{application}-{functionality}`
 
 ## Uso Básico
@@ -168,6 +169,39 @@ module "api" {
 - El cambio se aplica en sitio sobre `aws_api_gateway_rest_api` (en el provider el atributo es `Optional` + `Computed` y se actualiza con un parche, no es `ForceNew`; verificado leyendo el código del provider, no contra AWS). Según la documentación de AWS, el cambio solo surte efecto tras redesplegar, por eso el módulo agrega la variable al disparador (`triggers`) del deployment cuando no es `null`: activarla, cambiarla o volver a `null` genera un nuevo deployment (redeploy del stage) una vez. Con `null` el disparador no cambia.
 - Si el template declara `disableExecuteApiEndpoint` en `x-amazon-apigateway-endpoint-configuration`, cada importación del body impone ese valor; el provider solo lo vuelve a pisar en el mismo apply cuando la variable es `true`. Con `false` en la variable y `true` en el body, el plan siguiente vuelve a mostrar el cambio (oscila en cada cambio de body). Declaralo en un solo lugar.
 
+### 8. Ajustes de métodos del stage (opcional)
+
+```hcl
+module "api" {
+  # ...
+  method_settings = {
+    all = {
+      # method_path por defecto: "*/*" (todos los métodos)
+      metrics_enabled        = true
+      logging_level          = "ERROR"
+      data_trace_enabled     = false
+      throttling_rate_limit  = 100
+      throttling_burst_limit = 50
+    }
+    create_order = {
+      method_path            = "orders/POST" # {recurso}/{MÉTODO}; con rutas anidadas, trimprefix(<path>, "/") como en la documentación del provider
+      metrics_enabled        = true
+      logging_level          = "ERROR"
+      throttling_rate_limit  = 5
+      throttling_burst_limit = 10
+    }
+  }
+}
+```
+
+- Con `method_settings = {}` (por defecto) no se crea ningún recurso y el plan no cambia.
+- Cada entrada crea un `aws_api_gateway_method_settings` sobre el stage del módulo. La clave del mapa es un nombre libre (es la clave del `for_each`).
+- Un ajuste para un método concreto podría no heredar los valores de `"*/*"` para ese método (no lo verificamos contra AWS): repetí en él los atributos que quieras conservar.
+- Dos entradas no pueden tener el mismo `method_path` (se pisarían entre sí); el módulo lo rechaza al validar.
+- Los atributos `null` no se envían, salvo el throttling: si no se define, el provider envía `-1` (sin límite a nivel de método) en `throttling_rate_limit` y `throttling_burst_limit` (`Default: -1` en `method_settings.go`, leído en v4.31.0 y v6.75.0).
+- La caché por método no está soportada: el stage del módulo no crea un cache cluster, y sin él API Gateway no activa la caché.
+- `logging_level` distinto de `OFF` requiere el rol de CloudWatch a nivel de cuenta y región (`aws_api_gateway_account`) y hace que API Gateway cree por su cuenta el log group `API-Gateway-Execution-Logs_{id}/{stage}` (sin retención, fuera de Terraform). `data_trace_enabled = true` guarda en CloudWatch las peticiones y respuestas completas.
+
 ## Inputs
 
 | Nombre | Tipo | Requerido | Default | Descripción |
@@ -188,6 +222,7 @@ module "api" {
 | `custom_domain_name` | `string` | No | `null` | Nombre de dominio personalizado |
 | `certificate_arn` | `string` | No | `null` | ARN del certificado ACM para el dominio personalizado |
 | `access_log` | `object({ destination_arn, format })` | No | `null` | Logs de acceso del stage. `destination_arn` es el ARN del log group (sin `:*`). `format` es opcional: por defecto JSON con método, IP, ID de petición, hora, ruta, tamaño y estado |
+| `method_settings` | `map(object({...}))` | No | `{}` | Ajustes de métodos del stage. Por entrada: `method_path` (`"*/*"` por defecto), `metrics_enabled`, `logging_level`, `data_trace_enabled`, `throttling_rate_limit`, `throttling_burst_limit`. Con `{}` no se crea ningún recurso |
 | `disable_execute_api_endpoint` | `bool` | No | `null` | Cierra (`true`) o mantiene (`false`) el endpoint por defecto `execute-api`. Con `null` no se envía el atributo y no hay cambios en el plan |
 
 ## Outputs

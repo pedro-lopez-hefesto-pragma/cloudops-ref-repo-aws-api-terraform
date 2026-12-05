@@ -25,4 +25,6 @@ module "api" {
   certificate_arn    = var.certificate_arn
 
   disable_execute_api_endpoint = var.disable_execute_api_endpoint
+
+  method_settings = var.method_settings
 }
